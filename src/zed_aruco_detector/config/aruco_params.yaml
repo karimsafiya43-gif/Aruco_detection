@@ -23,8 +23,26 @@ zed_aruco_depth_node:
     # Maximum allowed reprojection error, pixels
     max_reprojection_error: 2.0
 
-    # Maximum accepted distance, metres
+    # Maximum depth-image sample range, metres
     max_range: 10.0
+
+    # Maximum PnP range kept for range-based handling, metres
+    max_detection_range: 20.0
+
+    # Beyond this distance, do not broadcast marker TF.
+    transform_range_threshold: 3.0
+
+    # Publish a virtual direction point this far along the camera-marker ray.
+    direction_point_distance: 2.0
+
+    # Near-range pose stability gate.
+    # Each consecutive frame must stay within both jump limits.
+    stable_position_threshold: 0.05
+    stable_orientation_threshold_deg: 10.0
+    stable_frames_required: 5
+
+    # Exponential smoothing factor for accepted poses (0 < alpha <= 1).
+    pose_smoothing_alpha: 0.30
 
     # Print diagnostic measurements every N frames
     log_every_n_frames: 10
