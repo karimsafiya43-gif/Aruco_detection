@@ -36,6 +36,7 @@ setup(
     entry_points={
         'console_scripts': [
             'aruco = zed_aruco_detector.aruco:main',
+            'aruco_validator = zed_aruco_detector.aruco_pose_validator:main',
         ],
     },
 )

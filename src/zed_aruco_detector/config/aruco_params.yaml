@@ -28,3 +28,31 @@ zed_aruco_depth_node:
 
     # Print diagnostic measurements every N frames
     log_every_n_frames: 10
+
+
+aruco_pose_validator:
+  ros__parameters:
+    # Raw detections produced by aruco.py
+    input_poses_topic: "/aruco/poses"
+    input_ids_topic: "/aruco/ids"
+
+    # Validated near-range marker poses
+    validated_poses_topic: "/aruco/validated_poses"
+    validated_ids_topic: "/aruco/validated_ids"
+
+    # Virtual bearing points for markers farther than 3 metres
+    directions_topic: "/aruco/directions"
+    direction_ids_topic: "/aruco/direction_ids"
+
+    # More than this Euclidean camera-to-marker distance => direction only
+    transform_range_threshold: 3.0
+    direction_point_distance: 2.0
+
+    # Near-range stability gate
+    stable_position_threshold: 0.05
+    stable_orientation_threshold_deg: 10.0
+    stable_frames_required: 5
+    pose_smoothing_alpha: 0.30
+
+    # TF child frame will be aruco_<marker_id>
+    marker_frame_prefix: "aruco_"
