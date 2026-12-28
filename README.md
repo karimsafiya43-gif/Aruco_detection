@@ -34,7 +34,8 @@ ros2_ws/
 │       │   └── aruco.launch.py
 │       ├── zed_aruco_detector/
 │       │   ├── __init__.py
-│       │   └── aruco.py
+│       │   ├── aruco.py
+│       │   └── aruco_pose_validator.py
 │       ├── package.xml
 │       ├── setup.py
 │       └── setup.cfg
@@ -203,6 +204,73 @@ ros2 topic echo /aruco/measurements
 ```
 
 These commands will show data only when the detector is running and publishing messages.
+
+## Separate ArUco Pose-Validation Node
+
+The range and stability logic is implemented in a second ROS 2 node,
+`aruco_pose_validator.py`. The original `aruco.py` remains the detector:
+it estimates poses and publishes the raw `/aruco/poses` and `/aruco/ids`
+streams. The validator consumes those streams; it does not repeat image
+processing or alter the detector.
+
+### Behaviour
+
+- If Euclidean camera-to-marker range is **greater than 3.0 m**, no marker
+  TF is broadcast. A virtual point 2.0 m from the camera along the
+  camera-to-marker ray is published on `/aruco/directions`.
+- If range is **3.0 m or less**, the pose must pass the frame-to-frame jump
+  checks for 5 consecutive paired frames. A position jump above 0.05 m or
+  orientation jump above 10 degrees restarts the count.
+- Stable poses are smoothed and published on `/aruco/validated_poses`,
+  with corresponding IDs on `/aruco/validated_ids`. Their TF child frames
+  are named `aruco_<ID>`.
+
+The direction point is a virtual bearing point, not the marker's true pose.
+Its identity orientation is only a placeholder and must not be treated as
+the marker's orientation.
+
+### Run
+
+The regular launch file starts both nodes:
+
+```bash
+ros2 launch zed_aruco_detector aruco.launch.py
+```
+
+To run only the validator (while the detector is already running):
+
+```bash
+ros2 run zed_aruco_detector aruco_validator
+```
+
+### Validator topics
+
+| Topic | Type | Meaning |
+|---|---|---|
+| `/aruco/poses` | `PoseArray` | Raw detector poses (input) |
+| `/aruco/ids` | `Int32MultiArray` | IDs in the same order as raw poses (input) |
+| `/aruco/validated_poses` | `PoseArray` | Stable poses within the range threshold |
+| `/aruco/validated_ids` | `Int32MultiArray` | IDs aligned with validated poses |
+| `/aruco/directions` | `PoseArray` | Virtual 2 m ray points for distant markers |
+| `/aruco/direction_ids` | `Int32MultiArray` | IDs aligned with direction points |
+
+The ID message type has no timestamp header. The validator therefore uses
+FIFO queues to pair the two ordered streams produced together by the detector,
+and checks that pose and ID array lengths match before processing. For a
+future interface redesign, a single stamped detection message containing
+both each ID and its pose would provide stronger pairing guarantees.
+
+### Tuning
+
+Validator settings are under the `aruco_pose_validator` key in
+`config/aruco_params.yaml`:
+
+- `transform_range_threshold`: 3.0 m
+- `direction_point_distance`: 2.0 m
+- `stable_position_threshold`: 0.05 m
+- `stable_orientation_threshold_deg`: 10.0 degrees
+- `stable_frames_required`: 5
+- `pose_smoothing_alpha`: 0.30
 
 ## Troubleshooting
 
