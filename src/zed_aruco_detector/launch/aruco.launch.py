@@ -16,10 +16,20 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        # Original detection node: publishes raw PoseArray + marker IDs.
         Node(
             package='zed_aruco_detector',
             executable='aruco',
             name='zed_aruco_depth_node',
+            output='screen',
+            parameters=[params_file],
+        ),
+
+        # Independent post-processing node: range gate, stability gate, TF.
+        Node(
+            package='zed_aruco_detector',
+            executable='aruco_validator',
+            name='aruco_pose_validator',
             output='screen',
             parameters=[params_file],
         )
