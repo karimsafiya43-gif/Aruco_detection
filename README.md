@@ -158,7 +158,7 @@ Example settings used during development:
 | Parameter | Example value | Description |
 |---|---|---|
 | ArUco dictionary | `DICT_4X4_50` | Dictionary used to identify markers |
-| Marker size | `0.20` m | Physical marker side length |
+| Marker size | `0.144` m | Physical marker side length |
 | Show window | `true` | Enables the OpenCV display, if supported by the node |
 | RGB topic | `/zed/zed_node/rgb/color/rect/image` | Rectified RGB images |
 | Camera info topic | `/zed/zed_node/rgb/color/rect/camera_info` | Camera calibration information |
