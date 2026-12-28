@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import math
+from collections import deque
 
 import numpy as np
 import rclpy
@@ -86,16 +87,15 @@ class ArucoPoseValidator(Node):
         self._validate_parameters()
 
         # --------------------------------------------------
-        # INPUT PAIR CACHE
+        # INPUT PAIR QUEUES
         # --------------------------------------------------
-        # aruco.py publishes PoseArray and Int32MultiArray back-to-back.
-        # Int32MultiArray has no Header, so it cannot be time-synchronized
-        # with PoseArray using message_filters. We wait until one fresh
-        # message from each input has arrived, then check array lengths.
-        self.latest_poses = None
-        self.latest_ids = None
-        self.new_poses_received = False
-        self.new_ids_received = False
+        # aruco.py publishes PoseArray and Int32MultiArray back-to-back
+        # once per image callback. Int32MultiArray has no Header, so it
+        # cannot be time-synchronized with PoseArray. FIFO queues preserve
+        # each topic's publication order and pair the corresponding arrays.
+        self.pose_queue = deque()
+        self.ids_queue = deque()
+        self.max_pending_pairs = 20
 
         self.pair_index = 0
         self.pose_tracks = {}
@@ -184,39 +184,43 @@ class ArucoPoseValidator(Node):
     # ==================================================
 
     def pose_callback(self, msg):
-        self.latest_poses = msg
-        self.new_poses_received = True
-        self.try_process_pair()
+        if len(self.pose_queue) >= self.max_pending_pairs:
+            self.reset_pending_pairs(
+                'Pose queue overflow; discarding pending pose/ID pairs')
+        self.pose_queue.append(msg)
+        self.try_process_pairs()
 
     def ids_callback(self, msg):
-        self.latest_ids = msg
-        self.new_ids_received = True
-        self.try_process_pair()
+        if len(self.ids_queue) >= self.max_pending_pairs:
+            self.reset_pending_pairs(
+                'ID queue overflow; discarding pending pose/ID pairs')
+        self.ids_queue.append(msg)
+        self.try_process_pairs()
 
-    def try_process_pair(self):
-        # Process only after a fresh message from both topics is received.
-        if not (self.new_poses_received and self.new_ids_received):
-            return
+    def reset_pending_pairs(self, reason):
+        self.get_logger().warning(reason)
+        self.pose_queue.clear()
+        self.ids_queue.clear()
+        self.pose_tracks.clear()
 
-        poses_msg = self.latest_poses
-        ids_msg = self.latest_ids
+    def try_process_pairs(self):
+        # Each source topic is delivered in order. Pairing FIFO queues avoids
+        # losing alignment if one topic's callback arrives later than the
+        # other topic's callback.
+        while self.pose_queue and self.ids_queue:
+            poses_msg = self.pose_queue.popleft()
+            ids_msg = self.ids_queue.popleft()
 
-        self.new_poses_received = False
-        self.new_ids_received = False
+            if len(poses_msg.poses) != len(ids_msg.data):
+                self.get_logger().warning(
+                    'Pose/ID array length mismatch: '
+                    f'{len(poses_msg.poses)} poses vs {len(ids_msg.data)} IDs. '
+                    'Dropping this pair and resetting stability tracks.'
+                )
+                self.pose_tracks.clear()
+                continue
 
-        if poses_msg is None or ids_msg is None:
-            return
-
-        if len(poses_msg.poses) != len(ids_msg.data):
-            self.get_logger().warning(
-                'Pose/ID array length mismatch: '
-                f'{len(poses_msg.poses)} poses vs {len(ids_msg.data)} IDs. '
-                'Dropping this pair and resetting stability tracks.'
-            )
-            self.pose_tracks.clear()
-            return
-
-        self.process_pair(poses_msg, ids_msg.data)
+            self.process_pair(poses_msg, ids_msg.data)
 
     # ==================================================
     # QUATERNION HELPERS
