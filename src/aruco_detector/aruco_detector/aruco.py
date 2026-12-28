@@ -25,7 +25,7 @@ class ArucoDetector(Node):
         self.dist_coeffs = None
 
         # Actual side length of the printed marker, in metres.
-        self.declare_parameter('marker_size', 0.107)
+        self.declare_parameter('marker_size', 0.144)
         self.marker_size = float(
             self.get_parameter('marker_size').value
         )
@@ -62,7 +62,7 @@ class ArucoDetector(Node):
 
         # ArUco detector.
         self.aruco_dict = aruco.getPredefinedDictionary(
-            aruco.DICT_7X7_250
+            aruco.DICT_4*4_50
         )
 
         self.detector_params = aruco.DetectorParameters()
