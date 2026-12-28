@@ -204,6 +204,30 @@ ros2 topic echo /aruco/measurements
 
 These commands will show data only when the detector is running and publishing messages.
 
+## Range and Pose-Stability Gate
+
+The detector applies a range policy to the PnP marker pose. The range is the Euclidean camera-to-marker distance, calculated as `norm(tvec)` (not just the optical-axis Z value).
+
+- **Range greater than 3.0 m:** the marker's actual TF is not broadcast. The node publishes a virtual direction point on the camera-to-marker ray, 2.0 m from the camera, on `/aruco/directions` (`geometry_msgs/msg/PoseArray`). The matching IDs are published on `/aruco/direction_ids`.
+- **Range at or below 3.0 m:** the candidate pose must remain consistent for 5 consecutive synchronized frames. A frame-to-frame translation jump above 0.05 m or orientation jump above 10 degrees resets the stability streak. Once stable, the smoothed pose is published on `/aruco/poses`, its ID is published on `/aruco/ids`, and TF `<camera_frame> -> aruco_<ID>` is broadcast.
+- `/aruco/measurements` continues to report the raw PnP/depth measurements for candidates that pass the PnP reprojection checks.
+
+The direction point is a virtual point used to represent bearing; it is **not** the ArUco marker's actual position or orientation. Its PoseArray orientation is set to identity and should not be interpreted as a marker orientation.
+
+The behaviour is configurable in `config/aruco_params.yaml`:
+
+| Parameter | Default | Meaning |
+|---|---:|---|
+| `max_detection_range` | 20.0 m | Upper PnP sanity limit used before range handling |
+| `transform_range_threshold` | 3.0 m | Maximum range at which a real marker TF may be broadcast |
+| `direction_point_distance` | 2.0 m | Distance from camera to the virtual point along the ray |
+| `stable_position_threshold` | 0.05 m | Maximum translation change between consecutive frames |
+| `stable_orientation_threshold_deg` | 10.0 deg | Maximum orientation change between consecutive frames |
+| `stable_frames_required` | 5 | Consecutive stable frames required before TF publication |
+| `pose_smoothing_alpha` | 0.30 | Exponential smoothing factor for accepted poses |
+
+The existing `max_range` parameter remains the maximum depth-image sample accepted by the depth sampler; it is separate from `max_detection_range`.
+
 ## Troubleshooting
 
 ### ZED camera topics exist but no images are published
