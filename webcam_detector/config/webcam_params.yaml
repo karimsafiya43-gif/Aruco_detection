@@ -1,0 +1,15 @@
+# Standalone Lenovo webcam ArUco detector settings.
+camera_index: 2
+image_width: 640
+image_height: 480
+fps: 30
+fourcc: "MJPG"
+
+# Physical side length of the outer black marker square, in metres.
+marker_size_m: 0.169
+
+# Dictionary used to generate/print the ArUco marker.
+dictionary: "DICT_4X4_50"
+
+# Relative to this config directory.
+calibration_file: "camera_calibration.yaml"
